@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Helm Chart 配置工具</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            width: 250px;
+            background-color: #2c3e50;
+            color: white;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .main-content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+        
+        .component-palette {
+            margin-bottom: 30px;
+        }
+        
+        .component-palette h3 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+        
+        .component-item {
+            background-color: #34495e;
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            cursor: move;
+            transition: background-color 0.3s;
+        }
+        
+        .component-item:hover {
+            background-color: #3498db;
+        }
+        
+        .canvas {
+            background-color: white;
+            border: 2px dashed #ddd;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 500px;
+            position: relative;
+        }
+        
+        .dropped-component {
+            background-color: #ecf0f1;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-radius: 8px;
+            border: 2px solid #bdc3c7;
+            position: relative;
+        }
+        
+        .dropped-component h4 {
+            margin-top: 0;
+            margin-bottom: 10px;
+            color: #2c3e50;
+        }
+        
+        .property-editor {
+            margin-top: 20px;
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .property-editor h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        
+        .property-group {
+            margin-bottom: 15px;
+        }
+        
+        .property-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #34495e;
+        }
+        
+        .property-group input, .property-group select, .property-group textarea {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        .dependency-visualization {
+            margin-top: 20px;
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .dependency-visualization h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        
+        #dependency-graph {
+            width: 100%;
+            height: 400px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        
+        .btn {
+            background-color: #3498db;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+            margin-bottom: 10px;
+        }
+        
+        .btn:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn-danger {
+            background-color: #e74c3c;
+        }
+        
+        .btn-danger:hover {
+            background-color: #c0392b;
+        }
+        
+        .btn-success {
+            background-color: #2ecc71;
+        }
+        
+        .btn-success:hover {
+            background-color: #27ae60;
+        }
+        
+        .config-output {
+            margin-top: 20px;
+            background-color: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+        }
+        
+        .config-output h3 {
+            margin-top: 0;
+            margin-bottom: 20px;
+            color: #2c3e50;
+        }
+        
+        #yaml-output {
+            width: 100%;
+            min-height: 200px;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: monospace;
+            font-size: 14px;
+            resize: vertical;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 左侧组件面板 -->
+        <div class="sidebar">
+            <div class="component-palette">
+                <h3>组件库</h3>
+                <div class="component-item" draggable="true" data-component="deployment">
+                    Deployment
+                </div>
+                <div class="component-item" draggable="true" data-component="service">
+                    Service
+                </div>
+                <div class="component-item" draggable="true" data-component="ingress">
+                    Ingress
+                </div>
+                <div class="component-item" draggable="true" data-component="configmap">
+                    ConfigMap
+                </div>
+                <div class="component-item" draggable="true" data-component="secret">
+                    Secret
+                </div>
+                <div class="component-item" draggable="true" data-component="persistentvolumeclaim">
+                    PersistentVolumeClaim
+                </div>
+            </div>
+        </div>
+        
+        <!-- 右侧主内容区 -->
+        <div class="main-content">
+            <h1>Helm Chart 配置工具</h1>
+            
+            <!-- 画布区域 -->
+            <div class="canvas" id="canvas">
+                <h3>拖拽组件到此处</h3>
+            </div>
+            
+            <!-- 属性编辑器 -->
+            <div class="property-editor" id="property-editor">
+                <h3>属性编辑</h3>
+                <div id="property-content">
+                    <p>请选择一个组件进行编辑</p>
+                </div>
+            </div>
+            
+            <!-- 依赖关系可视化 -->
+            <div class="dependency-visualization">
+                <h3>依赖关系图</h3>
+                <div id="dependency-graph">
+                    <!-- 这里将使用 D3.js 绘制依赖关系图 -->
+                </div>
+            </div>
+            
+            <!-- 配置输出 -->
+            <div class="config-output">
+                <h3>YAML 配置</h3>
+                <button class="btn btn-success" onclick="generateYAML()">生成 YAML</button>
+                <button class="btn btn-success" onclick="downloadChart()">下载 Chart</button>
+                <textarea id="yaml-output" readonly></textarea>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script>
+        // 组件数据
+        let components = [];
+        let selectedComponent = null;
+        
+        // 拖拽事件
+        document.querySelectorAll('.component-item').forEach(item => {
+            item.addEventListener('dragstart', dragStart);
+        });
+        
+        document.getElementById('canvas').addEventListener('dragover', dragOver);
+        document.getElementById('canvas').addEventListener('drop', drop);
+        
+        function dragStart(e) {
+            e.dataTransfer.setData('component', e.target.dataset.component);
+        }
+        
+        function dragOver(e) {
+            e.preventDefault();
+        }
+        
+        function drop(e) {
+            e.preventDefault();
+            const componentType = e.dataTransfer.getData('component');
+            addComponent(componentType);
+        }
+        
+        // 添加组件
+        function addComponent(type) {
+            const component = {
+                id: Date.now(),
+                type: type,
+                name: `${type}-${Date.now()}`,
+                properties: getDefaultProperties(type)
+            };
+            
+            components.push(component);
+            renderComponent(component);
+            updateDependencyGraph();
+        }
+        
+        // 获取默认属性
+        function getDefaultProperties(type) {
+            const defaults = {
+                deployment: {
+                    replicas: 1,
+                    image: 'nginx:latest',
+                    containerPort: 80
+                },
+                service: {
+                    type: 'ClusterIP',
+                    port: 80,
+                    targetPort: 80
+                },
+                ingress: {
+                    host: 'example.com',
+                    path: '/'
+                },
+                configmap: {
+                    data: {}
+                },
+                secret: {
+                    data: {}
+                },
+                persistentvolumeclaim: {
+                    storage: '1Gi',
+                    accessModes: ['ReadWriteOnce']
+                }
+            };
+            return defaults[type] || {};
+        }
+        
+        // 渲染组件
+        function renderComponent(component) {
+            const canvas = document.getElementById('canvas');
+            const componentDiv = document.createElement('div');
+            componentDiv.className = 'dropped-component';
+            componentDiv.dataset.id = component.id;
+            
+            componentDiv.innerHTML = `
+                <h4>${component.type} - ${component.name}</h4>
+                <button class="btn btn-danger" onclick="deleteComponent(${component.id})">删除</button>
+                <button class="btn" onclick="selectComponent(${component.id})">编辑</button>
+            `;
+            
+            canvas.appendChild(componentDiv);
+        }
+        
+        // 删除组件
+        function deleteComponent(id) {
+            components = components.filter(c => c.id !== id);
+            const element = document.querySelector(`[data-id="${id}"]`);
+            if (element) {
+                element.remove();
+            }
+            if (selectedComponent && selectedComponent.id === id) {
+                selectedComponent = null;
+                renderPropertyEditor();
+            }
+            updateDependencyGraph();
+        }
+        
+        // 选择组件
+        function selectComponent(id) {
+            selectedComponent = components.find(c => c.id === id);
+            renderPropertyEditor();
+        }
+        
+        // 渲染属性编辑器
+        function renderPropertyEditor() {
+            const content = document.getElementById('property-content');
+            
+            if (!selectedComponent) {
+                content.innerHTML = '<p>请选择一个组件进行编辑</p>';
+                return;
+            }
+            
+            let html = '';
+            const props = selectedComponent.properties;
+            
+            // 根据组件类型渲染不同的属性
+            switch(selectedComponent.type) {
+                case 'deployment':
+                    html += `
+                        <div class="property-group">
+                            <label>名称:</label>
+                            <input type="text" value="${selectedComponent.name}" onchange="updateComponentProperty(${selectedComponent.id}, 'name', this.value)">
+                        </div>
+                        <div class="property-group">
+                            <label>副本数:</label>
+                            <input type="number" value="${props.replicas}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.replicas', parseInt(this.value))">
+                        </div>
+                        <div class="property-group">
+                            <label>镜像:</label>
+                            <input type="text" value="${props.image}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.image', this.value)">
+                        </div>
+                        <div class="property-group">
+                            <label>容器端口:</label>
+                            <input type="number" value="${props.containerPort}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.containerPort', parseInt(this.value))">
+                        </div>
+                    `;
+                    break;
+                    
+                case 'service':
+                    html += `
+                        <div class="property-group">
+                            <label>名称:</label>
+                            <input type="text" value="${selectedComponent.name}" onchange="updateComponentProperty(${selectedComponent.id}, 'name', this.value)">
+                        </div>
+                        <div class="property-group">
+                            <label>类型:</label>
+                            <select onchange="updateComponentProperty(${selectedComponent.id}, 'properties.type', this.value)">
+                                <option value="ClusterIP" ${props.type === 'ClusterIP' ? 'selected' : ''}>ClusterIP</option>
+                                <option value="NodePort" ${props.type === 'NodePort' ? 'selected' : ''}>NodePort</option>
+                                <option value="LoadBalancer" ${props.type === 'LoadBalancer' ? 'selected' : ''}>LoadBalancer</option>
+                            </select>
+                        </div>
+                        <div class="property-group">
+                            <label>端口:</label>
+                            <input type="number" value="${props.port}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.port', parseInt(this.value))">
+                        </div>
+                        <div class="property-group">
+                            <label>目标端口:</label>
+                            <input type="number" value="${props.targetPort}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.targetPort', parseInt(this.value))">
+                        </div>
+                    `;
+                    break;
+                    
+                case 'ingress':
+                    html += `
+                        <div class="property-group">
+                            <label>名称:</label>
+                            <input type="text" value="${selectedComponent.name}" onchange="updateComponentProperty(${selectedComponent.id}, 'name', this.value)">
+                        </div>
+                        <div class="property-group">
+                            <label>主机:</label>
+                            <input type="text" value="${props.host}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.host', this.value)">
+                        </div>
+                        <div class="property-group">
+                            <label>路径:</label>
+                            <input type="text" value="${props.path}" onchange="updateComponentProperty(${selectedComponent.id}, 'properties.path', this.value)">
+                        </div>
+                    `;
+                    break;
+            }
+            
+            content.innerHTML = html;
+        }
+        
+        // 更新组件属性
+        function updateComponentProperty(id, propertyPath, value) {
+            const component = components.find(c => c.id === id);
+            if (!component) return;
+            
+            const path = propertyPath.split('.');
+            let obj = component;
+            
+            for (let i = 0; i < path.length - 1; i++) {
+                obj = obj[path[i]];
+            }
+            
+            obj[path[path.length - 1]] = value;
+            
+            // 更新显示
+            if (path[0] === 'name') {
+                const element = document.querySelector(`[data-id="${id}"] h4`);
+                if (element) {
+                    element.textContent = `${component.type} - ${component.name}`;
+                }
+            }
+        }
+        
+        // 更新依赖关系图
+        function updateDependencyGraph() {
+            const svg = d3.select("#dependency-graph");
+            svg.selectAll("*").remove();
+            
+            const width = svg.node().clientWidth;
+            const height = svg.node().clientHeight;
+            
+            // 创建简单的依赖关系
+            const nodes = components.map(c => ({ id: c.id, name: c.name, type: c.type }));
+            const links = [];
+            
+            // 简单的示例连接
+            for (let i = 0; i < nodes.length - 1; i++) {
+                links.push({ source: nodes[i].id, target: nodes[i + 1].id });
+            }
+            
+            if (nodes.length === 0) {
+                svg.append("text")
+                    .attr("x", width / 2)
+                    .attr("y", height / 2)
+                    .attr("text-anchor", "middle")
+                    .attr("fill", "#999")
+                    .text("添加组件以查看依赖关系");
+                return;
+            }
+            
+            const simulation = d3.forceSimulation(nodes)
+                .force("link", d3.forceLink(links).id(d => d.id).distance(100))
+                .force("charge", d3.forceManyBody().strength(-300))
+                .force("center", d3.forceCenter(width / 2, height / 2));
+            
+            const link = svg.append("g")
+                .selectAll("line")
+                .data(links)
+                .enter().append("line")
+                .attr("stroke", "#999")
+                .attr("stroke-opacity", 0.6)
+                .attr("stroke-width", 2);
+            
+            const node = svg.append("g")
+                .selectAll("circle")
+                .data(nodes)
+                .enter().append("circle")
+                .attr("r", 20)
+                .attr("fill", d => {
+                    // 根据组件类型设置不同颜色
+                    const colors = {
+                        deployment: "#3498db",
+                        service: "#2ecc71",
+                        ingress: "#e74c3c",
+                        configmap: "#f39c12",
+                        secret: "#9b59b6",
+                        persistentvolumeclaim: "#1abc9c"
+                    };
+                    return colors[d.type] || "#95a5a6";
+                })
+                .call(d3.drag()
+                    .on("start", dragstarted)
+                    .on("drag", dragged)
+                    .on("end", dragended));
+            
+            const text = svg.append("g")
+                .selectAll("text")
+                .data(nodes)
+                .enter().append("text")
+                .attr("x", 0)
+                .attr("y", 4)
+                .attr("text-anchor", "middle")
+                .attr("fill", "white")
+                .attr("font-size", "12px")
+                .text(d => d.name.split('-')[0]);
+            
+            simulation.on("tick", () => {
+                link
+                    .attr("x1", d => d.source.x)
+                    .attr("y1", d => d.source.y)
+                    .attr("x2", d => d.target.x)
+                    .attr("y2", d => d.target.y);
+                
+                node
+                    .attr("cx", d => d.x)
+                    .attr("cy", d => d.y);
+                
+                text
+                    .attr("x", d => d.x)
+                    .attr("y", d => d.y + 4);
+            });
+            
+            function dragstarted(event, d) {
+                if (!event.active) simulation.alphaTarget(0.3).restart();
+                d.fx = d.x;
+                d.fy = d.y;
+            }
+            
+            function dragged(event, d) {
+                d.fx = event.x;
+                d.fy = event.y;
+            }
+            
+            function dragended(event, d) {
+                if (!event.active) simulation.alphaTarget(0);
+                d.fx = null;
+                d.fy = null;
+            }
+        }
+        
+        // 生成 YAML
+        function generateYAML() {
+            const yaml = generateYAMLContent();
+            document.getElementById('yaml-output').value = yaml;
+        }
+        
+        // 生成 YAML 内容
+        function generateYAMLContent() {
+            let yaml = '';
+            
+            components.forEach(component => {
+                yaml += `---
+apiVersion: ${getAPIVersion(component.type)}
+kind: ${component.type.charAt(0).toUpperCase() + component.type.slice(1)}
+metadata:
+  name: ${component.name}
+`;
+                
+                // 根据组件类型添加不同的 spec
+                switch(component.type) {
+                    case 'deployment':
+                        yaml += `spec:
+  replicas: ${component.properties.replicas}
+  selector:
+    matchLabels:
+      app: ${component.name}
+  template:
+    metadata:
+      labels:
+        app: ${component.name}
+    spec:
+      containers:
+      - name: ${component.name}
+        image: ${component.properties.image}
+        ports:
+        - containerPort: ${component.properties.containerPort}
+`;
+                        break;
+                        
+                    case 'service':
+                        yaml += `spec:
+  type: ${component.properties.type}
+  ports:
+  - port: ${component.properties.port}
+    targetPort: ${component.properties.targetPort}
+  selector:
+    app: ${component.name.replace('service-', 'deployment-')}
+`;
+                        break;
+                        
+                    case 'ingress':
+                        yaml += `spec:
+  rules:
+  - host: ${component.properties.host}
+    http:
+      paths:
+      - path: ${component.properties.path}
+        pathType: Prefix
+        backend:
+          service:
+            name: ${component.name.replace('ingress-', 'service-')}
+            port:
+              number: ${component.properties.port || 80}
+`;
+                        break;
+                }
+                
+                yaml += '\n';
+            });
+            
+            return yaml;
+        }
+        
+        // 获取 API 版本
+        function getAPIVersion(type) {
+            const versions = {
+                deployment: 'apps/v1',
+                service: 'v1',
+                ingress: 'networking.k8s.io/v1',
+                configmap: 'v1',
+                secret: 'v1',
+                persistentvolumeclaim: 'v1'
+            };
+            return versions[type] || 'v1';
+        }
+        
+        // 下载 Chart
+        function downloadChart() {
+            const yaml = generateYAMLContent();
+            const chartName = 'my-chart';
+            
+            // 创建 ZIP 文件
+            const zip = new JSZip();
+            
+            // 添加 Chart.yaml
+            zip.file('Chart.yaml', `apiVersion: v2
+name: ${chartName}
+description: A Helm chart for Kubernetes
+version: 0.1.0
+appVersion: "1.16.0"
+`);
+            
+            // 添加 values.yaml
+            zip.file('values.yaml', `# Default values for ${chartName}
+# This is a YAML-formatted file.
+# Declare variables to be passed into your templates.
+`);
+            
+            // 添加 templates 目录
+            const templates = zip.folder('templates');
+            
+            // 添加生成的 YAML 文件
+            components.forEach((component, index) => {
+                const filename = `${component.type}-${index}.yaml`;
+                const componentYAML = generateComponentYAML(component);
+                templates.file(filename, componentYAML);
+            });
+            
+            // 生成 ZIP 并下载
+            zip.generateAsync({ type: 'blob' }).then(content => {
+                const link = document.createElement('a');
+                link.href = URL.createObjectURL(content);
+                link.download = `${chartName}.zip`;
+                link.click();
+            });
+        }
+        
+        // 生成单个组件的 YAML
+        function generateComponentYAML(component) {
+            let yaml = `apiVersion: ${getAPIVersion(component.type)}
+kind: ${component.type.charAt(0).toUpperCase() + component.type.slice(1)}
+metadata:
+  name: {{ include "{{ .Chart.Name }}.fullname" . }}
+  labels:
+    {{- include "{{ .Chart.Name }}.labels" . | nindent 4 }}
+`;
+            
+            // 根据组件类型添加不同的 spec
+            switch(component.type) {
+                case 'deployment':
+                    yaml += `spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "{{ .Chart.Name }}.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "{{ .Chart.Name }}.selectorLabels" . | nindent 8 }}
+    spec:
+      containers:
+      - name: {{ .Chart.Name }}
+        image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+        ports:
+        - containerPort: {{ .Values.service.port }}
+`;
+                    break;
+                    
+                case 'service':
+                    yaml += `spec:
+  type: {{ .Values.service.type }}
+  ports:
+  - port: {{ .Values.service.port }}
+    targetPort: http
+  selector:
+    {{- include "{{ .Chart.Name }}.selectorLabels" . | nindent 4 }}
+`;
+                    break;
+            }
+            
+            return yaml;
+        }
+    </script>
+</body>
+</html>
