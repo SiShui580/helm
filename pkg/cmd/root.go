@@ -292,6 +292,9 @@ func newRootCmdWithConfig(actionConfig *action.Configuration, out io.Writer, arg
 		newPushCmd(actionConfig, out),
 	)
 
+	// Add server command for API endpoints
+	cmd.AddCommand(newServerCmd(actionConfig, out))
+
 	// Find and add CLI plugins
 	loadCLIPlugins(cmd, out)
 
